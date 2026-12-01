@@ -62,7 +62,7 @@ export async function seedIfEmpty() {
       descriptionEs: p.descriptionEs,
       detailsEn: p.detailsEn,
       detailsEs: p.detailsEs,
-      priceCents: null,
+      priceCents: p.priceCents ?? null,
       stock: 1,
       categoryId: catId.get(p.category) ?? null,
       collectionId: p.collection ? (colId.get(p.collection) ?? null) : null,

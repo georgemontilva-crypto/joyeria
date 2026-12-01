@@ -36,6 +36,13 @@
       "when": 1795557226558,
       "tag": "0004_worn_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1796155616702,
+      "tag": "0005_client_details",
+      "breakpoints": true
     }
   ]
 }

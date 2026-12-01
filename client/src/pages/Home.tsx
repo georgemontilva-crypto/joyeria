@@ -16,7 +16,7 @@ export function Home() {
   const worn = [
     { image: "/editorial/v4/man-curb-chain.jpg", product: "curb-chain", category: "chains" },
     { image: "/editorial/v4/hoop-earring.jpg", product: "slim-hoops", category: "earrings" },
-    { image: "/editorial/v4/tricolor-bracelet.jpg", product: "tricolor-charm-bracelet", category: "bracelets" },
+    { image: "/editorial/v4/linen-curb-chain.jpg", product: "flat-curb-chain", category: "chains" },
     { image: "/editorial/v4/emerald-stud.jpg", product: "emerald-studs", category: "earrings" },
     { image: "/editorial/v4/teddy-bracelet.jpg", product: "teddy-charm-bracelet", category: "bracelets" },
     { image: "/editorial/v4/mariner-stud.jpg", product: "mariner-studs", category: "earrings" },

@@ -146,7 +146,7 @@ const en = {
     closingTitle: "Have a question about a piece?",
     closingBody: "Ask for the weight, the length or more photos. We answer in English and Spanish.",
     closingCta: "Write to us",
-    imageAlt: "Gold curb chain worn with an open white linen shirt",
+    imageAlt: "Gold cross pendant set with emeralds, worn over a white linen shirt",
   },
   contact: {
     title: "Contact",
@@ -429,7 +429,7 @@ const es: Strings = {
     closingTitle: "¿Tiene una pregunta sobre una pieza?",
     closingBody: "Pida el peso, el largo o más fotos. Respondemos en español e inglés.",
     closingCta: "Escríbanos",
-    imageAlt: "Cadena barbada de oro con una camisa de lino blanco abierta",
+    imageAlt: "Cruz de oro con esmeraldas sobre una camisa de lino blanco",
   },
   contact: {
     title: "Contacto",
