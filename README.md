@@ -17,7 +17,7 @@ Resend para los correos y Cloudflare R2 para las fotos que se suben desde el pan
 | Nuestra historia | `/our-story` |
 | Contacto | `/contact` |
 | Preguntas frecuentes | `/faq` |
-| Carrito y pago | `/bag` → Stripe → `/order/confirmed` |
+| Carrito y pago | `/bag` → `/checkout` → Stripe → `/order/confirmed` |
 | Políticas | `/policies/shipping`, `returns`, `privacy`, `terms`, `cookies` |
 | Panel de administración | `/admin` |
 
@@ -53,6 +53,7 @@ Si cambia `server/db/schema.ts`, ejecute `npm run db:generate` para crear la mig
 
 - Un producto **sin precio** se muestra como "Precio a consultar" y lleva al formulario de contacto.
   Al ponerle precio en el panel pasa a tener botón de compra.
+- En `/checkout` el cliente ingresa su contacto y su dirección de envío; en Stripe solo ingresa la tarjeta.
 - Al ir a pagar, las piezas quedan **reservadas** hasta 31 minutos. Si el cliente cancela o abandona,
   vuelven a estar disponibles. Así dos personas no pueden comprar la misma pieza única.
 - El pedido se marca pagado por el webhook de Stripe, o al volver el cliente a la página de confirmación,

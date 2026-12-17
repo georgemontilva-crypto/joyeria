@@ -5,6 +5,7 @@ import { db, schema } from "../db";
 import { env } from "../env";
 import { sendNewOrderAlert, sendOrderConfirmation, type OrderEmailData } from "./email";
 import type { Locale } from "../../shared/format";
+import type { ShippingAddress } from "../db/schema";
 
 const { orders, orderItems, products, productImages } = schema;
 
@@ -15,6 +16,16 @@ const SESSION_MINUTES = 31;
 const STALE_MINUTES = 45;
 
 export type CartLine = { productId: number; quantity: number };
+export type CheckoutCustomer = {
+  email: string;
+  name: string;
+  phone: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  postalCode: string;
+};
 export type CartProblem = { productId: number; reason: "unavailable" | "insufficient"; available: number };
 
 export type CheckoutResult =
@@ -70,8 +81,22 @@ export async function finalizeFromSession(session: Stripe.Checkout.Session) {
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
   if (!order || (order.status !== "pending" && order.status !== "cancelled")) return false;
 
+  // The customer's details were saved with the order on our checkout page. An address
+  // collected by Stripe itself (only when it calculates sales tax) is what was charged
+  // against, so it wins; otherwise Stripe's copy is just a fallback for older orders.
   const shipping = session.collected_information?.shipping_details;
-  const address = shipping?.address ?? session.customer_details?.address ?? null;
+  const toAddress = (a: Stripe.Address): ShippingAddress => ({
+    line1: a.line1,
+    line2: a.line2,
+    city: a.city,
+    state: a.state,
+    postalCode: a.postal_code,
+    country: a.country,
+  });
+  const billing = session.customer_details?.address;
+  const shippingAddress = shipping?.address
+    ? toAddress(shipping.address)
+    : (order.shippingAddress ?? (billing ? toAddress(billing) : null));
   const paymentIntent = typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
 
   const [res] = await db
@@ -80,19 +105,10 @@ export async function finalizeFromSession(session: Stripe.Checkout.Session) {
       status: "paid",
       paidAt: new Date(),
       stockReserved: false,
-      email: session.customer_details?.email ?? null,
-      name: shipping?.name ?? session.customer_details?.name ?? null,
-      phone: session.customer_details?.phone ?? null,
-      shippingAddress: address
-        ? {
-            line1: address.line1,
-            line2: address.line2,
-            city: address.city,
-            state: address.state,
-            postalCode: address.postal_code,
-            country: address.country,
-          }
-        : null,
+      email: order.email ?? session.customer_details?.email ?? null,
+      name: shipping?.name ?? order.name ?? session.customer_details?.name ?? null,
+      phone: order.phone ?? session.customer_details?.phone ?? null,
+      shippingAddress,
       subtotalCents: session.amount_subtotal ?? order.subtotalCents,
       shippingCents: session.total_details?.amount_shipping ?? 0,
       taxCents: session.total_details?.amount_tax ?? 0,
@@ -166,7 +182,12 @@ export async function releaseStaleOrders() {
   return stale.length;
 }
 
-export async function createCheckout(lines: CartLine[], locale: Locale, previousToken?: string): Promise<CheckoutResult> {
+export async function createCheckout(
+  lines: CartLine[],
+  locale: Locale,
+  customer: CheckoutCustomer,
+  previousToken?: string,
+): Promise<CheckoutResult> {
   if (!stripe) return { ok: false, reason: "not_configured" };
 
   await releaseStaleOrders().catch((err) => console.error("[orders] Stale sweep failed:", err));
@@ -207,6 +228,14 @@ export async function createCheckout(lines: CartLine[], locale: Locale, previous
   });
   const subtotal = items.reduce((s, i) => s + i.unitPriceCents * i.quantity, 0);
   const token = crypto.randomBytes(24).toString("hex");
+  const shippingAddress: ShippingAddress = {
+    line1: customer.line1,
+    line2: customer.line2 || null,
+    city: customer.city,
+    state: customer.state,
+    postalCode: customer.postalCode,
+    country: "US",
+  };
 
   let orderId: number;
   try {
@@ -224,6 +253,10 @@ export async function createCheckout(lines: CartLine[], locale: Locale, previous
         token,
         status: "pending",
         locale,
+        email: customer.email,
+        name: customer.name,
+        phone: customer.phone,
+        shippingAddress,
         subtotalCents: subtotal,
         totalCents: subtotal,
         stockReserved: true,
@@ -240,13 +273,33 @@ export async function createCheckout(lines: CartLine[], locale: Locale, previous
     throw err;
   }
 
+  // Sales tax depends on where the order ships, so when Stripe calculates it Stripe has to
+  // collect the address itself. Otherwise the address from our checkout page is enough.
+  const collectInStripe = env.stripeAutomaticTax;
+  const stripeShipping = {
+    name: customer.name,
+    phone: customer.phone,
+    address: {
+      line1: customer.line1,
+      ...(customer.line2 ? { line2: customer.line2 } : {}),
+      city: customer.city,
+      state: customer.state,
+      postal_code: customer.postalCode,
+      country: "US",
+    },
+  };
+
   try {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       locale: locale === "es" ? "es" : "en",
       client_reference_id: String(orderId),
       metadata: { orderId: String(orderId) },
-      payment_intent_data: { metadata: { orderId: String(orderId) } },
+      customer_email: customer.email,
+      payment_intent_data: {
+        metadata: { orderId: String(orderId) },
+        ...(collectInStripe ? {} : { shipping: stripeShipping }),
+      },
       line_items: items.map((i) => {
         const image = absoluteUrl(i.image);
         return {
@@ -258,25 +311,28 @@ export async function createCheckout(lines: CartLine[], locale: Locale, previous
           },
         };
       }),
-      shipping_address_collection: { allowed_countries: ["US"] },
-      phone_number_collection: { enabled: true },
-      shipping_options: [
-        {
-          shipping_rate_data: {
-            type: "fixed_amount",
-            fixed_amount: { amount: 0, currency: "usd" },
-            display_name: locale === "es" ? "Envío sin costo" : "Complimentary shipping",
-            delivery_estimate: {
-              minimum: { unit: "day", value: 5 },
-              maximum: { unit: "day", value: 7 },
-            },
-          },
-        },
-      ],
+      ...(collectInStripe
+        ? {
+            shipping_address_collection: { allowed_countries: ["US"] as const },
+            shipping_options: [
+              {
+                shipping_rate_data: {
+                  type: "fixed_amount" as const,
+                  fixed_amount: { amount: 0, currency: "usd" },
+                  display_name: locale === "es" ? "Envío sin costo" : "Complimentary shipping",
+                  delivery_estimate: {
+                    minimum: { unit: "day" as const, value: 5 },
+                    maximum: { unit: "day" as const, value: 7 },
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
       automatic_tax: { enabled: env.stripeAutomaticTax },
       expires_at: Math.floor(Date.now() / 1000) + SESSION_MINUTES * 60,
       success_url: `${env.siteUrl}/order/confirmed?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${env.siteUrl}/bag?cancelled=1`,
+      cancel_url: `${env.siteUrl}/checkout?cancelled=1`,
     });
     if (!session.url) throw new Error("Stripe returned a session without a URL");
     await db.update(orders).set({ stripeSessionId: session.id }).where(eq(orders.id, orderId));

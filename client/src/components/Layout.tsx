@@ -4,6 +4,7 @@ import { useI18n } from "@/lib/i18n";
 import { useBag } from "@/lib/bag";
 import { trpc } from "@/trpc";
 import { Monogram } from "./Monogram";
+import { PaymentMarks } from "./PaymentMarks";
 
 function LanguageToggle() {
   const { locale, setLocale, t } = useI18n();
@@ -160,11 +161,20 @@ function Footer() {
             <h2>{t.footer.company}</h2>
             <ul>
               <li><Link href="/our-story">{t.nav.story}</Link></li>
+              {s.contactPhone ? (
+                <li>
+                  <span className="footer__label">{t.footer.customerService}</span>
+                  <a href={`tel:${s.contactPhone.replace(/[^+\d]/g, "")}`}>{s.contactPhone}</a>
+                </li>
+              ) : null}
               {s.contactEmail ? (
                 <li><a href={`mailto:${s.contactEmail}`}>{s.contactEmail}</a></li>
               ) : null}
-              {s.contactPhone ? (
-                <li><a href={`tel:${s.contactPhone.replace(/[^+\d]/g, "")}`}>{s.contactPhone}</a></li>
+              {s.address ? (
+                <li>
+                  <span className="footer__label">{t.footer.address}</span>
+                  <address>{s.address}</address>
+                </li>
               ) : null}
               {social.map(([name, url]) => (
                 <li key={name}>
@@ -173,6 +183,10 @@ function Footer() {
               ))}
             </ul>
           </div>
+        </div>
+        <div className="footer__pay">
+          <span>{t.footer.weAccept}</span>
+          <PaymentMarks label={t.footer.weAccept} />
         </div>
         <div className="footer__base">
           <span>© {new Date().getFullYear()} Madison D’Or. {t.footer.rights}</span>

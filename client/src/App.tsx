@@ -9,6 +9,7 @@ import { Story } from "./pages/Story";
 import { Contact } from "./pages/Contact";
 import { Faq } from "./pages/Faq";
 import { Bag } from "./pages/Bag";
+import { Checkout } from "./pages/Checkout";
 import { OrderConfirmed } from "./pages/OrderConfirmed";
 import { Policy } from "./pages/Policy";
 import { NotFound } from "./pages/NotFound";
@@ -45,6 +46,7 @@ export function App() {
         <Route path="/contact" component={Contact} />
         <Route path="/faq" component={Faq} />
         <Route path="/bag" component={Bag} />
+        <Route path="/checkout" component={Checkout} />
         <Route path="/order/confirmed" component={OrderConfirmed} />
         <Route path="/policies/:slug" component={Policy} />
         <Route component={NotFound} />

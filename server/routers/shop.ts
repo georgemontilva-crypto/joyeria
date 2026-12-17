@@ -5,6 +5,7 @@ import { db, schema } from "../db";
 import { publicProcedure, router } from "../trpc";
 import { cancelPendingByToken, createCheckout, getOrderBySession } from "../lib/orders";
 import { sendContactMessage } from "../lib/email";
+import { US_STATE_CODES, ZIP_PATTERN } from "../../shared/states";
 
 const { products, productImages, categories, collections, settings, messages } = schema;
 
@@ -141,9 +142,20 @@ export const shopRouter = router({
         items: z.array(z.object({ productId: z.number().int().positive(), quantity: z.number().int().min(1).max(20) })).min(1).max(50),
         locale: z.enum(["en", "es"]),
         previousToken: z.string().max(64).optional(),
+        // Filled in on the checkout page; the payment step only asks for the card.
+        customer: z.object({
+          email: z.email().max(255),
+          name: z.string().trim().min(2).max(160),
+          phone: z.string().trim().min(7).max(40),
+          line1: z.string().trim().min(3).max(200),
+          line2: z.string().trim().max(200).optional(),
+          city: z.string().trim().min(2).max(120),
+          state: z.enum(US_STATE_CODES as [string, ...string[]]),
+          postalCode: z.string().trim().regex(ZIP_PATTERN),
+        }),
       }),
     )
-    .mutation(({ input }) => createCheckout(input.items, input.locale, input.previousToken)),
+    .mutation(({ input }) => createCheckout(input.items, input.locale, input.customer, input.previousToken)),
 
   cancelCheckout: publicProcedure.input(z.object({ token: z.string().max(64) })).mutation(async ({ input }) => {
     await cancelPendingByToken(input.token);

@@ -6,7 +6,7 @@ import { pendingCheckout, useBag } from "@/lib/bag";
 import { trpc } from "@/trpc";
 
 export function Bag() {
-  const { t, pick, money, locale } = useI18n();
+  const { t, pick, money } = useI18n();
   usePageTitle(t.bag.title);
   const bag = useBag();
   const [, navigate] = useLocation();
@@ -15,10 +15,8 @@ export function Bag() {
 
   const ids = useMemo(() => bag.lines.map((l) => l.productId).sort((a, b) => a - b), [bag.lines]);
   const products = trpc.shop.byIds.useQuery({ ids }, { enabled: ids.length > 0, staleTime: 0, placeholderData: (prev) => prev });
-  const checkout = trpc.shop.checkout.useMutation();
   const cancel = trpc.shop.cancelCheckout.useMutation({ onSettled: () => utils.shop.byIds.invalidate() });
   const [adjusted, setAdjusted] = useState<Record<number, number>>({});
-  const [failure, setFailure] = useState<"not_configured" | "error" | null>(null);
 
   // Coming back from Stripe without paying: release the pieces that were being held.
   const released = useRef(false);
@@ -67,22 +65,6 @@ export function Bag() {
   const blocked = loaded && rows.some((r) => !r.available);
   const subtotal = rows.reduce((sum, r) => sum + (r.available ? r.product!.priceCents! * r.line.quantity : 0), 0);
 
-  async function goToCheckout() {
-    setFailure(null);
-    try {
-      const result = await checkout.mutateAsync({ items: bag.lines, locale, previousToken: pendingCheckout.get() });
-      if (result.ok) {
-        pendingCheckout.set(result.token);
-        window.location.assign(result.url);
-        return;
-      }
-      if (result.reason === "not_configured") setFailure("not_configured");
-      else await utils.shop.byIds.invalidate(); // stock changed under us: the rows below will explain
-    } catch {
-      setFailure("error");
-    }
-  }
-
   return (
     <div className="page">
       <header className="page-head">
@@ -90,12 +72,6 @@ export function Bag() {
       </header>
 
       {cancelled ? <p className="notice">{t.bag.cancelled}</p> : null}
-      {failure === "error" ? <p className="notice notice--error" role="alert">{t.bag.error}</p> : null}
-      {failure === "not_configured" ? (
-        <p className="notice" role="alert">
-          {t.bag.notConfigured} <Link href="/contact" className="link">{t.nav.contact}</Link>
-        </p>
-      ) : null}
 
       <div className="bag">
         <ul className="bag__lines">
@@ -143,8 +119,8 @@ export function Bag() {
             <dt className="summary__total">{t.order.total}</dt>
             <dd>{loaded ? money(subtotal) : "…"}</dd>
           </dl>
-          <button type="button" className="btn btn--block" disabled={!loaded || blocked || checkout.isPending || subtotal === 0} onClick={goToCheckout}>
-            {checkout.isPending ? t.bag.redirecting : t.bag.checkout}
+          <button type="button" className="btn btn--block" disabled={!loaded || blocked || subtotal === 0} onClick={() => navigate("/checkout")}>
+            {t.bag.checkout}
           </button>
           {blocked ? <small style={{ color: "var(--danger)" }}>{t.bag.fixFirst}</small> : null}
           <small>{t.bag.payNote}</small>

@@ -471,12 +471,12 @@ export const curatedOrder = [
 
 export const seedSettings: Record<string, string> = {
   contactEmail: "Madisondor18k@gmail.com",
-  contactPhone: "",
+  contactPhone: "+1 (813) 260-5666",
   whatsapp: "",
   instagram: "",
   facebook: "",
   tiktok: "",
-  address: "",
+  address: "7035 Sky Dr\nWesley Chapel, FL 33545",
   hoursEn: "",
   hoursEs: "",
   announcementEn: "Complimentary shipping on every order within the United States",

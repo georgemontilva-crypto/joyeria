@@ -43,6 +43,13 @@
       "when": 1796155616702,
       "tag": "0005_client_details",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1797470600000,
+      "tag": "0006_business_contact",
+      "breakpoints": true
     }
   ]
 }
